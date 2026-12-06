@@ -29,6 +29,20 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+function parseObservedAt_(raw) {
+  var nowDate = new Date();
+  var fallback = Utilities.formatDate(nowDate, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+  var s = String(raw || '').trim();
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (!m) return fallback;
+  var dt = new Date(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + (m[6] || '00') + '+09:00');
+  var ts = dt.getTime();
+  if (isNaN(ts)) return fallback;
+  var diff = nowDate.getTime() - ts;
+  if (diff < -300000 || diff > 30 * 86400000) return fallback; // 미래(5분 초과) 또는 30일 초과 과거는 서버 시각 사용
+  return Utilities.formatDate(dt, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
@@ -48,7 +62,7 @@ function doPost(e) {
     cache.put(key, String(n + 1), 3600);
 
     var sh = getSheet_();
-    var now = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'); // 서버 시각 사용(위조 방지)
+    var now = parseObservedAt_(d.observedAt);
     var id = 'GP-' + Utilities.getUuid().substring(0, 8);
     sh.appendRow([
       id, now, clean_(d.region, 20), lat, lng,

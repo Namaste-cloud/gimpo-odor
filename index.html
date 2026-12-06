@@ -104,7 +104,12 @@
       <div class="sev" id="sev"></div>
       <div class="row tags" id="tags"></div>
       <textarea id="memo" rows="2" maxlength="200" placeholder="예: 한강변 산책 중 축사 냄새 (선택)"></textarea>
-      <div class="row" style="margin-top:8px"><span class="sub">시각·풍향·기온은 자동 기록됩니다.</span></div>
+      <div class="row" style="margin-top:8px">
+        <label for="obs-time" class="sub" style="font-weight:600;color:#334155">🕒 발생 시각</label>
+        <input type="datetime-local" id="obs-time" style="flex:1;min-width:170px;border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;font:inherit;font-size:13px" />
+        <button type="button" class="btn2" id="obs-now">지금</button>
+      </div>
+      <div class="row"><span class="sub">풍향·기온은 자동 기록됩니다. (과거 시간 수정 가능)</span></div>
       <button id="submit">✅ 지금 냄새 제보하기</button>
       <div class="note">
         · 이름·연락처는 수집하지 않습니다. 제보 시각·위치(정확 좌표는 관리자만 보관, 공개 지도는 약 100m 단위)·풍향·기온·메모만 저장됩니다.<br>
@@ -219,19 +224,30 @@ paintSev();
 $('tags').innerHTML=TAGS.map(t=>`<button type="button">+ ${t}</button>`).join('');
 $('tags').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const t=b.textContent.slice(2),m=$('memo'); if(!m.value.includes(t)) m.value=m.value?m.value+', '+t:t; };
 
+function setNowInput(){
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const v=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  $('obs-time').value=v; $('obs-time').max=v;
+}
+setNowInput();
+$('obs-now').onclick=setNowInput;
+
 $('submit').onclick=async()=>{
   if(!API_URL.startsWith('https://script.google.com/')){ toast('관리자 설정 필요: API_URL이 아직 입력되지 않았습니다.'); return; }
   const last=+localStorage.getItem('odor_last')||0;
   if(Date.now()-last<60000){ toast('연속 제보는 1분 간격으로 가능합니다.'); return; }
+  const rawTime=$('obs-time').value;
+  const observedAt=rawTime?rawTime.replace('T',' ')+':00':nowStr();
+  if(new Date(observedAt.replace(' ','T')).getTime()>Date.now()+300000){ toast('미래 시각은 입력할 수 없습니다.'); return; }
   const rep={ device, lat:draft.lat, lng:draft.lng, accuracy:draft.accuracy, region:region(draft.lat,draft.lng),
-    severity, windDir:weather.dir, windSpeed:weather.speed, temp:weather.temp, memo:$('memo').value.trim() };
+    observedAt, severity, windDir:weather.dir, windSpeed:weather.speed, temp:weather.temp, memo:$('memo').value.trim() };
   $('submit').disabled=true;
   try{
     await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(rep)});
     localStorage.setItem('odor_last',Date.now());
     // 즉시 반영(낙관적 표시, 공개 좌표 규칙에 맞춰 100m 단위)
-    reports.unshift({...rep,id:'new-'+Date.now(),lat:+rep.lat.toFixed(3),lng:+rep.lng.toFixed(3),timestamp:nowStr()});
-    $('memo').value=''; render();
+    reports.unshift({...rep,id:'new-'+Date.now(),lat:+rep.lat.toFixed(3),lng:+rep.lng.toFixed(3),timestamp:observedAt});
+    $('memo').value=''; setNowInput(); render();
     toast('✅ 제보 완료! 감사합니다. 지도에 반영되었습니다.');
     setTimeout(loadReports,4000);
   }catch(e){ toast('전송 실패. 네트워크를 확인하고 다시 시도해 주세요.'); }
