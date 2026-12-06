@@ -10,7 +10,7 @@
 var SHEET_NAME = '제보';
 var HEADERS = ['접수ID', '발생일시', '지역', '위도', '경도', 'GPS정확도(m)', '강도(1~5)', '풍향', '풍속(m/s)', '기온(°C)', '메모', '숨김'];
 var BOUNDS = { latMin: 37.60, latMax: 37.76, lngMin: 126.58, lngMax: 126.74 }; // 김포 한강신도시 일대
-var MAX_PER_DEVICE_PER_HOUR = 6;
+var MAX_PER_DEVICE_PER_HOUR = 1;
 
 function getSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();

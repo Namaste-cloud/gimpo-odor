@@ -109,10 +109,11 @@
         <input type="datetime-local" id="obs-time" style="flex:1;min-width:170px;border:1px solid #cbd5e1;border-radius:8px;padding:4px 8px;font:inherit;font-size:13px" />
         <button type="button" class="btn2" id="obs-now">지금</button>
       </div>
-      <div class="row"><span class="sub">풍향·기온은 자동 기록됩니다. (과거 시간 수정 가능)</span></div>
+      <div class="row"><span class="sub">풍향·기온 자동 기록 · <strong>오남용 방지를 위해 1인당 1시간에 1회만 제보 가능</strong></span></div>
       <button id="submit">✅ 지금 냄새 제보하기</button>
       <div class="note">
         · 이름·연락처는 수집하지 않습니다. 제보 시각·위치(정확 좌표는 관리자만 보관, 공개 지도는 약 100m 단위)·풍향·기온·메모만 저장됩니다.<br>
+        · 오남용·도배 방지를 위해 동일 기기 기준 <strong>1시간에 1회</strong>로 제보가 제한됩니다.<br>
         · 어린이·청소년은 보호자와 함께 이용해 주세요. 집·학교가 특정되는 상세 정보는 메모에 쓰지 마세요.<br>
         · 모인 데이터는 지자체·환경부서 민원 및 정보공개 청구 자료로 활용될 수 있습니다.
       </div>
@@ -235,7 +236,12 @@ $('obs-now').onclick=setNowInput;
 $('submit').onclick=async()=>{
   if(!API_URL.startsWith('https://script.google.com/')){ toast('관리자 설정 필요: API_URL이 아직 입력되지 않았습니다.'); return; }
   const last=+localStorage.getItem('odor_last')||0;
-  if(Date.now()-last<60000){ toast('연속 제보는 1분 간격으로 가능합니다.'); return; }
+  const elapsed=Date.now()-last;
+  if(elapsed<3600000){
+    const remainMin=Math.ceil((3600000-elapsed)/60000);
+    toast(`오남용 방지를 위해 1인당 1시간에 1회만 제보할 수 있습니다. (약 ${remainMin}분 후 가능)`);
+    return;
+  }
   const rawTime=$('obs-time').value;
   const observedAt=rawTime?rawTime.replace('T',' ')+':00':nowStr();
   if(new Date(observedAt.replace(' ','T')).getTime()>Date.now()+300000){ toast('미래 시각은 입력할 수 없습니다.'); return; }
